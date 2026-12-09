@@ -25,12 +25,14 @@ def get_color(led: Led) -> tuple[float, float, float]:
 board.update(get_color)
 ```
 
-`Board(host, name="tfl6")` loads `boards/<name>/`. The name is the board type (SKU); it defaults to `tfl6`. Pass a full path to a board directory instead when the map is not in the shared `boards/` tree.
+`Board(host, name=None)` loads `boards/<name>/`. The name is the board type (SKU) and defaults to `None`. When it is omitted, `TRAINTRACKR_BOARD` selects the board if that setting is set, and `tfl6` is used when the setting is absent. Pass a full path to a board directory instead when the map is not in the shared `boards/` tree.
 
 If you omit them, `Board` reads `TRAINTRACKR_HOST` and `TRAINTRACKR_BOARD` from the process environment, or from the shared [`.env`](../.env.example) at the repository root:
 
 ```bash
+# From the repository root:
 cp .env.example .env
+# (or From python/: cp ../.env.example ../.env )
 # edit TRAINTRACKR_HOST and TRAINTRACKR_BOARD
 ```
 
@@ -90,16 +92,28 @@ The examples use a `uv run` shebang, so they pick up this project's environment 
 ./examples/gradient.py 192.168.1.50
 ./examples/lines.py
 ./examples/sweep.py
+./examples/christmas.py
 ```
 
 Or explicitly:
 
 ```bash
 uv run examples/lines.py
+uv run examples/christmas.py
 uv run pytest
 ```
 
-Both take a board host, or read `TRAINTRACKR_HOST` / `.env` if you omit it. Pass `--board` for another board type or path (or set `TRAINTRACKR_BOARD`), and `--noise` to dither.
+The examples take a board host, or read `TRAINTRACKR_HOST` / `.env` if you omit it. Pass `--board` for another board type or path (or set `TRAINTRACKR_BOARD`), and `--noise` to dither.
+
+### Christmas patterns
+
+`christmas.py` renders a red-and-green animated display. It cycles through alternating twinkles, scrolling candy-cane stripes, a festive wave, and deep-green sparkle effects every eight seconds.
+
+```bash
+./examples/christmas.py 192.168.1.50
+```
+
+Press <kbd>Ctrl+C</kbd> to stop the animation.
 
 You can also import an example and call it with an explicit host and board type (from the `python/` directory):
 
