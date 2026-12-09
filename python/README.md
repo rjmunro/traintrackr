@@ -17,11 +17,20 @@ uv sync --group dev
 ```python
 from traintrackr import Board, Led
 
+# Create a board object (in this case with host and type)
 board = Board("192.168.1.50", "tfl6")
 
 def get_color(led: Led) -> tuple[float, float, float]:
+    """
+    Callback function to return colour for one LED.
+
+    Takes an LED object and returns an RGB tuple or a single brightness number.
+
+    Called once per LED in the board's map.
+    """
     return (led.x / board.x_max * 255, led.y / board.y_max * 255, 0)
 
+# Call update() to render and send the frame.
 board.update(get_color)
 ```
 
@@ -84,7 +93,20 @@ For `rgb565`, full red `(255, 0, 0)` is `f800`, green `7e0`, blue `1f`, and whit
 
 ## Examples
 
-The examples use a `uv run` shebang, so they pick up this project's environment when you run them by name:
+Run the examples from the `python/` directory. They use a `uv run` shebang, so they pick up this project's environment when you run them by name.
+
+The repository-root [`.env.example`](../.env.example) is a template with the settings used by every language. Copy it to `.env` and set your board's address and type:
+
+```bash
+# From python/, put .env at the repository root:
+cp ../.env.example ../.env
+# Or put .env in python/ instead:
+cp ../.env.example .env
+```
+
+The examples look for `.env` in the current working directory and in the directories above the Python package. So the repository root and `python/` are both found when you run the commands below from `python/`. A `.env` beside a script is found if you run that script with its directory as the working directory.
+
+With `TRAINTRACKR_HOST` set, you can omit the host argument. The board type defaults to `tfl6` if `TRAINTRACKR_BOARD` is not set. Explicit command-line arguments override `.env`; environment variables already set in your shell override values in `.env`.
 
 ```bash
 ./examples/gradient.py 192.168.1.50
@@ -101,7 +123,7 @@ uv run examples/christmas.py
 uv run pytest
 ```
 
-The examples take a board host, or read `TRAINTRACKR_HOST` / `.env` if you omit it. Pass `--board` for another board type or path (or set `TRAINTRACKR_BOARD`), and `--noise` to dither.
+Examples also accept `--board` to select another board type or path. `gradient.py` and `lines.py` accept `--noise` to dither.
 
 ### Christmas patterns
 
