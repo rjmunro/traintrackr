@@ -209,14 +209,16 @@ class Board:
 
         ``get_color(led, t)`` receives the seconds since the animation started.
         Frames start at most ``fps`` times per second; the default of 10 is
-        about as fast as the board accepts before replying 503. Returns the
-        number of frames sent.
+        about as fast as the board accepts before replying 503. A frame that
+        encodes the same as the previous one is not sent. Returns the number
+        of frames sent.
         """
         if fps <= 0:
             raise ValueError("fps must be positive")
         interval = 1.0 / fps
         started = time.perf_counter()
         previous_start: float | None = None
+        previous_payload: str | None = None
         frames = 0
         try:
             while True:
@@ -228,9 +230,14 @@ class Board:
                 t = frame_start - started
                 if duration is not None and t >= duration:
                     break
-                self.update(lambda led: get_color(led, t), add_noise=add_noise)
-                frames += 1
                 previous_start = frame_start
+                colors = self.render(lambda led: get_color(led, t))
+                payload = self.encode_frame(colors, add_noise=add_noise)
+                if payload == previous_payload:
+                    continue
+                self.send(payload)
+                previous_payload = payload
+                frames += 1
         except KeyboardInterrupt:
             pass
         return frames

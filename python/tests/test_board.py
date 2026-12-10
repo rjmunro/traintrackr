@@ -193,7 +193,7 @@ def test_animate_passes_elapsed_time_and_paces_frames(monkeypatch):
     def get_color(led, t):
         if led.led == 1:
             times.append(t)
-        return 0
+        return t * 100
 
     frames = board.animate(get_color, fps=10, duration=0.35)
     assert frames == 4
@@ -204,9 +204,23 @@ def test_animate_passes_elapsed_time_and_paces_frames(monkeypatch):
 
 def test_animate_does_not_sleep_when_frames_are_slow(monkeypatch):
     board, clock, _sent = fake_animation(monkeypatch, send_s=0.25)
-    frames = board.animate(lambda led, t: 0, fps=10, duration=0.6)
+    frames = board.animate(lambda led, t: t * 100, fps=10, duration=0.6)
     assert frames == 3
     assert clock.sleeps == []
+
+
+def test_animate_skips_unchanged_frames(monkeypatch):
+    board, clock, sent = fake_animation(monkeypatch, send_s=0.03)
+
+    def get_color(led, t):
+        return 255 if t >= 0.25 else 0
+
+    frames = board.animate(get_color, fps=10, duration=0.55)
+    assert frames == 2
+    assert len(sent) == 2
+    assert sent[0] != sent[1]
+    # Skipped frames still wait out the interval before the next render.
+    assert clock.sleeps == pytest.approx([0.07, 0.1, 0.1, 0.07, 0.1, 0.1])
 
 
 def test_animate_stops_on_keyboard_interrupt(monkeypatch):
@@ -215,7 +229,7 @@ def test_animate_stops_on_keyboard_interrupt(monkeypatch):
     def get_color(led, t):
         if t >= 0.2:
             raise KeyboardInterrupt
-        return 0
+        return t * 100
 
     assert board.animate(get_color) == 2
     assert len(sent) == 2
