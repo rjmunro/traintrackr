@@ -104,7 +104,7 @@ def get_color(led: Led, t: float) -> float:
 board.animate(get_color)
 ```
 
-Frames start at most `fps` times a second (default `10`). The board replies 503 if frames come much faster. Pass `duration` to stop after that many seconds, and `add_noise=True` to dither. `animate` returns the number of frames sent. It also returns when you press <kbd>Ctrl+C</kbd>.
+Frames start at most `fps` times a second (default `10`). The board replies 503 if frames come much faster. A frame that encodes exactly the same as the previous one is not sent, so slow or still patterns don't keep the board busy. Dithering with `add_noise=True` usually changes every frame, so those frames are still sent. Pass `duration` to stop after that many seconds. `animate` returns the number of frames actually sent. It also returns when you press <kbd>Ctrl+C</kbd>.
 
 ## Examples
 
