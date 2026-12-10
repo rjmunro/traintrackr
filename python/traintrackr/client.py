@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import TypeAlias
@@ -18,6 +19,7 @@ BOARD_ENV = "TRAINTRACKR_BOARD"
 
 ColorValue: TypeAlias = tuple[float, float, float] | list[float] | float
 GetColor: TypeAlias = Callable[[Led], ColorValue]
+GetAnimatedColor: TypeAlias = Callable[[Led, float], ColorValue]
 
 _dotenv_loaded = False
 
@@ -194,3 +196,41 @@ class Board:
         payload = self.encode_frame(colors, add_noise=add_noise)
         self.send(payload)
         return payload
+
+    def animate(
+        self,
+        get_color: GetAnimatedColor,
+        *,
+        fps: float = 10.0,
+        duration: float | None = None,
+        add_noise: bool = False,
+    ) -> int:
+        """Send frames until ``duration`` seconds pass or Ctrl+C is pressed.
+
+        ``get_color(led, t)`` receives the seconds since the animation started.
+        Frames start at most ``fps`` times per second; the default of 10 is
+        about as fast as the board accepts before replying 503. Returns the
+        number of frames sent.
+        """
+        if fps <= 0:
+            raise ValueError("fps must be positive")
+        interval = 1.0 / fps
+        started = time.perf_counter()
+        previous_start: float | None = None
+        frames = 0
+        try:
+            while True:
+                if previous_start is not None:
+                    wait_s = interval - (time.perf_counter() - previous_start)
+                    if wait_s > 0:
+                        time.sleep(wait_s)
+                frame_start = time.perf_counter()
+                t = frame_start - started
+                if duration is not None and t >= duration:
+                    break
+                self.update(lambda led: get_color(led, t), add_noise=add_noise)
+                frames += 1
+                previous_start = frame_start
+        except KeyboardInterrupt:
+            pass
+        return frames
