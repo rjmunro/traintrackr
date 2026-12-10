@@ -91,6 +91,21 @@ def get_color(led: Led) -> float:
 
 For `rgb565`, full red `(255, 0, 0)` is `f800`, green `7e0`, blue `1f`, and white `ffff`. A brightness of `128` is `8410`.
 
+## Animate
+
+`animate` sends frame after frame. Its callback also gets `t`, the seconds since the animation started:
+
+```python
+import math
+
+def get_color(led: Led, t: float) -> float:
+    return (math.sin(led.x / 20 - t * 3) + 1) / 2 * 255
+
+board.animate(get_color)
+```
+
+Frames start at most `fps` times a second (default `10`). The board replies 503 if frames come much faster. Pass `duration` to stop after that many seconds, and `add_noise=True` to dither. `animate` returns the number of frames sent. It also returns when you press <kbd>Ctrl+C</kbd>.
+
 ## Examples
 
 Run the examples from the `python/` directory. They use a `uv run` shebang, so they pick up this project's environment when you run them by name.
