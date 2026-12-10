@@ -167,6 +167,9 @@ class Board:
     def send(self, payload: str) -> None:
         """Send a ``pixels-v5`` payload with a GET request."""
         url = self.frame_url(payload)
+        # A fresh connection per frame is deliberate: the board firmware replies
+        # "Connection: close" even to HTTP/1.1 keep-alive requests, so a
+        # persistent connection can't be reused.
         request = Request(url, method="GET")
         try:
             with urlopen(request, timeout=self.timeout) as response:
