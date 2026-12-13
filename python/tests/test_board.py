@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from io import BytesIO
+from types import SimpleNamespace
 from urllib.error import HTTPError, URLError
 
 import pytest
@@ -150,6 +151,94 @@ def test_update_renders_encodes_and_sends(monkeypatch):
     assert payload.endswith(",0")
     assert len(payload.split(",")) == 374
     assert sent == [f"http://10.0.0.8/send-data?data={payload}"]
+
+
+class FakeClock:
+    """Stands in for the ``time`` module; each send takes ``send_s``."""
+
+    def __init__(self, send_s: float = 0.0) -> None:
+        self.now = 0.0
+        self.send_s = send_s
+        self.sleeps: list[float] = []
+
+    def perf_counter(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
+def fake_animation(monkeypatch, send_s: float = 0.0):
+    board = Board("10.0.0.8", "tfl6")
+    clock = FakeClock(send_s)
+    sent: list[str] = []
+
+    def fake_send(payload: str) -> None:
+        sent.append(payload)
+        clock.now += clock.send_s
+
+    monkeypatch.setattr(
+        "traintrackr.client.time",
+        SimpleNamespace(perf_counter=clock.perf_counter, sleep=clock.sleep),
+    )
+    monkeypatch.setattr(board, "send", fake_send)
+    return board, clock, sent
+
+
+def test_animate_passes_elapsed_time_and_paces_frames(monkeypatch):
+    board, clock, sent = fake_animation(monkeypatch, send_s=0.03)
+    times: list[float] = []
+
+    def get_color(led, t):
+        if led.led == 1:
+            times.append(t)
+        return t * 100
+
+    frames = board.animate(get_color, fps=10, duration=0.35)
+    assert frames == 4
+    assert len(sent) == 4
+    assert times == pytest.approx([0.0, 0.1, 0.2, 0.3])
+    assert clock.sleeps == pytest.approx([0.07, 0.07, 0.07, 0.07])
+
+
+def test_animate_does_not_sleep_when_frames_are_slow(monkeypatch):
+    board, clock, _sent = fake_animation(monkeypatch, send_s=0.25)
+    frames = board.animate(lambda led, t: t * 100, fps=10, duration=0.6)
+    assert frames == 3
+    assert clock.sleeps == []
+
+
+def test_animate_skips_unchanged_frames(monkeypatch):
+    board, clock, sent = fake_animation(monkeypatch, send_s=0.03)
+
+    def get_color(led, t):
+        return 255 if t >= 0.25 else 0
+
+    frames = board.animate(get_color, fps=10, duration=0.55)
+    assert frames == 2
+    assert len(sent) == 2
+    assert sent[0] != sent[1]
+    # Skipped frames still wait out the interval before the next render.
+    assert clock.sleeps == pytest.approx([0.07, 0.1, 0.1, 0.07, 0.1, 0.1])
+
+
+def test_animate_stops_on_keyboard_interrupt(monkeypatch):
+    board, _clock, sent = fake_animation(monkeypatch, send_s=0.1)
+
+    def get_color(led, t):
+        if t >= 0.2:
+            raise KeyboardInterrupt
+        return t * 100
+
+    assert board.animate(get_color) == 2
+    assert len(sent) == 2
+
+
+def test_animate_rejects_non_positive_fps():
+    board = Board("10.0.0.8", "tfl6")
+    with pytest.raises(ValueError, match="fps"):
+        board.animate(lambda led, t: 0, fps=0)
 
 
 def test_send_http_error(monkeypatch):
